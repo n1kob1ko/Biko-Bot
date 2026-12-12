@@ -1,6 +1,6 @@
 // Biko-Chef: Niko redet mit dem KI-Geschäftsführer. Projekte, Aufgaben und Fragen entstehen im Gespräch,
-// die Karten zeigen nur den Stand. Biko zeigt, was gerade passiert: tippt (denkt oder Arbeiter laufen),
-// winkt (eine Frage wartet), jubelt (gerade etwas fertig), traurig (Fehler), sonst einfach da.
+// die Karten zeigen nur den Stand. Biko im Anzug zeigt, was gerade passiert: denkt (Antwort oder Arbeiter laufen),
+// spricht (neue Antwort oder gerade etwas fertig), sonst hört er zu.
 (function () {
   'use strict';
   const $ = (s) => document.querySelector(s);
@@ -12,9 +12,34 @@
     kinder.flat().filter(Boolean).forEach((k) => e.append(k));
     return e;
   };
-  const M = window.Maskottchen;
-  if (M) { document.querySelectorAll('[data-biko]').forEach((e) => M.mount(e, { decorative: true })); M.setMood('da'); }
-  const stimmung = (m) => { if (M) M.setMood(m); };
+  // Biko im Anzug hat drei Schleifen: hört zu (wartet auf Niko), denkt (Antwort oder Arbeiter laufen),
+  // spricht (eine neue Antwort ist da, ein paar Sekunden lang). Bei „weniger Bewegung“ bleibt das Standbild.
+  const figur = $('#chef-biko');
+  const ruhig = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let sprichtBis = 0, sprichtUhr = null, letzteStimmung = 'da';
+  function figurZeigen(art) {
+    if (!figur) return;
+    figur.dataset.zeigt = art;
+    figur.querySelectorAll('video').forEach((v) => {
+      if (v.dataset.art === art && !ruhig.matches) { const p = v.play(); if (p) p.catch(() => {}); }
+      else v.pause();
+    });
+  }
+  const stimmung = (m) => {
+    letzteStimmung = m;
+    if (Date.now() < sprichtBis) return;
+    figurZeigen(m === 'tippt' ? 'denkt' : m === 'jubelt' ? 'spricht' : 'hoert-zu');
+  };
+  function sprechen(text) {
+    // grob so lange, wie man zum Lesen braucht: 3 bis 8 Sekunden
+    sprichtBis = Date.now() + Math.min(8000, Math.max(3000, (text || '').length * 45));
+    figurZeigen('spricht');
+    clearTimeout(sprichtUhr);
+    sprichtUhr = setTimeout(() => { sprichtBis = 0; stimmung(letzteStimmung); }, sprichtBis - Date.now());
+  }
+  // iPhones starten stumme Videos manchmal erst nach der ersten Berührung
+  document.addEventListener('pointerdown', () => figurZeigen(figur ? figur.dataset.zeigt : 'hoert-zu'), { once: true });
+  figurZeigen('hoert-zu');
 
   async function api(pfad, daten) {
     let r;
@@ -106,6 +131,7 @@
     const v = $('#verlauf');
     const unten = v.childElementCount === 0 || window.innerHeight + window.scrollY > document.body.scrollHeight - 120;
     v.replaceChildren(...z.gespraech.map(blase));
+    const neuVomChef = gesehen && z.gespraech.length > gesehen.gespraech.length ? z.gespraech.slice(gesehen.gespraech.length).filter((e) => e.wer === 'chef').pop() : null;
     if (nachdenken) v.append(el('div', { class: 'blase denkt', text: 'Ich denke nach …' }));
     if (unten && gesehen && z.gespraech.length !== gesehen.gespraech.length) v.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' });
 
@@ -113,6 +139,7 @@
     const fragen = z.projekte.reduce((n, p) => n + p.fragen.length, 0);
     if (gesehen && fertig > zuletztFertig) { stimmung('jubelt'); setTimeout(() => zustand(z), 2600); }
     else zustand(z);
+    if (neuVomChef && !nachdenken) sprechen(neuVomChef.text);
     zuletztFertig = fertig;
     const amPc = z.projekte.some((p) => p.aufgaben.some((a) => (a.repo || a.am_pc) && a.status === 'laeuft'));
     $('#zustand-text').textContent = nachdenken ? 'Ich denke nach' : amPc && !z.laufen ? 'Claude arbeitet auf deinem PC' : z.laufen ? `${z.laufen} ${z.laufen === 1 ? 'Arbeiter ist' : 'Arbeiter sind'} dran` : fragen ? 'Eine Frage wartet auf dich' : 'Dein KI-Geschäftsführer';

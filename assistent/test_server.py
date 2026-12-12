@@ -1351,6 +1351,25 @@ class Test(unittest.TestCase):
             self.assertIn("max-age", r.headers["Cache-Control"])
             self.assertEqual(r.read()[:4], b"wOF2")
 
+    def test_chef_videos_kommen_auch_stueckweise(self):
+        ganz = (server.WEB / "chef-biko" / "denkt.mp4").read_bytes()
+        with urllib.request.urlopen(self.url + "/chef-biko/denkt.mp4") as r:
+            self.assertEqual(r.headers["Content-Type"], "video/mp4")
+            self.assertEqual(r.headers["Accept-Ranges"], "bytes")
+            self.assertEqual(r.read(), ganz)
+        req = urllib.request.Request(self.url + "/chef-biko/denkt.mp4", headers={"Range": "bytes=0-1"})
+        with urllib.request.urlopen(req) as r:
+            self.assertEqual(r.status, 206)
+            self.assertEqual(r.headers["Content-Range"], f"bytes 0-1/{len(ganz)}")
+            self.assertEqual(r.read(), ganz[:2])
+        req = urllib.request.Request(self.url + "/chef-biko/denkt.mp4", headers={"Range": "bytes=-10"})
+        with urllib.request.urlopen(req) as r:
+            self.assertEqual(r.read(), ganz[-10:])
+        req = urllib.request.Request(self.url + "/chef-biko/denkt.mp4", headers={"Range": f"bytes={len(ganz)}-"})
+        with self.assertRaises(urllib.error.HTTPError) as f:
+            urllib.request.urlopen(req)
+        self.assertEqual(f.exception.code, 416)
+
 
 if __name__ == "__main__":
     unittest.main()
