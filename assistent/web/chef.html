@@ -18,7 +18,13 @@
        Nur mit dem Verwalter-Passwort. Projekte entstehen im Gespräch, die Karten zeigen nur den Stand. -->
   <main class="chef">
     <header class="kopf">
-      <div class="biko-platz" data-biko></div>
+      <!-- Biko im Anzug: drei kurze Schleifen, chef.js blendet die passende ein (Bilder: chef-biko/, Originale: bilder/biko/chef/) -->
+      <figure class="chef-biko" id="chef-biko" data-zeigt="hoert-zu" aria-hidden="true">
+        <img src="chef-biko/biko-chef.jpg" alt="" width="360" height="360">
+        <video data-art="hoert-zu" src="chef-biko/hoert-zu.mp4" muted loop playsinline preload="auto"></video>
+        <video data-art="denkt" src="chef-biko/denkt.mp4" muted loop playsinline preload="auto"></video>
+        <video data-art="spricht" src="chef-biko/spricht.mp4" muted loop playsinline preload="auto"></video>
+      </figure>
       <div>
         <h1>Biko-Chef</h1>
         <p class="leise" id="zustand-text">Dein KI-Geschäftsführer</p>
@@ -60,7 +66,6 @@
     <form method="dialog"><button class="knopf haupt druck">Schließen</button></form>
   </dialog>
 
-  <script src="biko.js"></script>
   <script src="chef.js"></script>
 </body>
 </html>

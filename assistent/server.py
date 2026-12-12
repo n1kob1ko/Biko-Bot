@@ -2548,7 +2548,7 @@ ZH = {
 TYPEN = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
          ".webmanifest": "application/manifest+json", ".png": "image/png", ".woff2": "font/woff2",
-         ".mp3": "audio/mpeg"}
+         ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".jpg": "image/jpeg"}
 
 _fehlversuche = {}
 
@@ -3004,7 +3004,20 @@ class Handler(BaseHTTPRequestHandler):
         ziel = (WEB / pfad.lstrip("/")).resolve()
         if not str(ziel).startswith(str(WEB.resolve())) or not ziel.is_file():
             ziel = WEB / "index.html"
-        return self.senden(200, ziel.read_bytes(), TYPEN.get(ziel.suffix, "application/octet-stream"))
+        typ = TYPEN.get(ziel.suffix, "application/octet-stream")
+        daten = ziel.read_bytes()
+        # Safari spielt Videos nur ab, wenn der Server Stücke (Range) liefern kann
+        teil = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "").strip())
+        if typ == "video/mp4" and teil and (teil[1] or teil[2]):
+            n = len(daten)
+            if teil[1]:
+                von, bis = int(teil[1]), min(int(teil[2]) if teil[2] else n - 1, n - 1)
+            else:
+                von, bis = max(n - int(teil[2]), 0), n - 1
+            if von >= n or von > bis:
+                return self.senden(416, b"", typ, {"Content-Range": f"bytes */{n}"})
+            return self.senden(206, daten[von:bis + 1], typ, {"Content-Range": f"bytes {von}-{bis}/{n}", "Accept-Ranges": "bytes"})
+        return self.senden(200, daten, typ, {"Accept-Ranges": "bytes"} if typ == "video/mp4" else None)
 
 
 if __name__ == "__main__":
